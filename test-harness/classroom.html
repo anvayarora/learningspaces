@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>LearnSpaces video classroom test</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14171c; --panel: #1d222a; --panel-2: #262c36; --line: #333b47;
+    --text: #e7ebf0; --muted: #9aa5b4; --accent: #4f9cf9; --danger: #e25c5c;
+    --ok: #4fbf8b; --warn: #e0b050;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel-2);
+    color: var(--text); border-radius: 8px; padding: .55rem .9rem; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #08111f; font-weight: 600; }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input, select { width: 100%; padding: .55rem .65rem; border-radius: 8px;
+    border: 1px solid var(--line); background: #10141a; color: var(--text); }
+  label { display: block; font-size: .8rem; color: var(--muted); margin: .6rem 0 .2rem; }
+  .screen { display: none; min-height: 100dvh; }
+  .screen.active { display: block; }
+  .center { max-width: 420px; margin: 0 auto; padding: 8vh 1rem 2rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem; }
+  h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1rem; margin: 1rem 0 .4rem; }
+  p.muted, .muted { color: var(--muted); font-size: .85rem; }
+  .error { color: #ffb4b4; background: #431e1e; border: 1px solid #6b2c2c;
+    padding: .5rem .7rem; border-radius: 8px; font-size: .85rem; margin-top: .6rem; }
+  .notice { color: #ffe0a3; background: #3a2f16; border: 1px solid #5d4a1f;
+    padding: .5rem .7rem; border-radius: 8px; font-size: .85rem; margin-top: .6rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .stack > * + * { margin-top: .55rem; }
+  .lobby { max-width: 900px; margin: 0 auto; padding: 1rem; }
+  .room { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; min-height: 0; }
+  .topbar { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem;
+    border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  .topbar .brand { font-weight: 700; letter-spacing: .2px; }
+  .pill { font-size: .75rem; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 999px; padding: .15rem .55rem; white-space: nowrap; }
+  .pill.live { color: var(--ok); border-color: #2f6b52; }
+  .pill.bad { color: #ffb4b4; border-color: #6b2c2c; }
+  .stage { display: flex; min-height: 0; min-width: 0; overflow: hidden; }
+  .grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: .5rem; padding: .5rem;
+    align-content: stretch; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); overflow: auto; }
+  .grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid[data-count="3"], .grid[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .grid[data-count="5"], .grid[data-count="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .grid[data-count="many"] { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .tile { position: relative; background: #0d1015; border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden; min-width: 0; min-height: 0; width: 100%; height: 100%; }
+  .tile .media { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr);
+    min-width: 0; min-height: 0; background: #0d1015; }
+  .tile .media[data-video-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile video { width: 100%; height: 100%; min-width: 0; min-height: 0;
+    object-fit: cover; display: block; background: #0d1015; }
+  .tile audio { display: none; }
+  .tile .placeholder { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center;
+    justify-content: center; font-size: 1.6rem; color: var(--muted); background: #171b22; }
+  .tile .placeholder[hidden] { display: none; }
+  .tile .label { position: absolute; left: .4rem; bottom: .4rem; display: flex; gap: .35rem;
+    align-items: center; background: #0009; padding: .15rem .45rem; border-radius: 999px;
+    font-size: .72rem; max-width: calc(100% - .8rem); z-index: 2; }
+  .tile .label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .speaking { color: var(--ok); }
+  .side { width: 300px; border-left: 1px solid var(--line); background: var(--panel);
+    overflow: auto; padding: .75rem; display: none; }
+  .side.open { display: block; }
+  .side section + section { margin-top: 1rem; }
+  .side h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin: 0 0 .4rem; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; font-size: .8rem; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .bottombar { display: flex; gap: .5rem; justify-content: center; align-items: center;
+    padding: .6rem max(.75rem, env(safe-area-inset-left));
+    padding-bottom: calc(.6rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  .bottombar button { min-width: 64px; min-height: 44px; }
+  .bottombar button.off { border-color: var(--danger); color: #ffb4b4; }
+  .hint { font-size: .78rem; color: var(--muted); }
+  pre.report { white-space: pre-wrap; word-break: break-word; font-size: .72rem;
+    background: #10141a; border: 1px solid var(--line); border-radius: 8px;
+    padding: .5rem; max-height: 220px; overflow: auto; margin: .4rem 0 0; }
+  a { color: var(--accent); }
+  @media (max-width: 720px) {
+    .side { position: fixed; inset: 0 0 0 auto; width: min(86vw, 330px); z-index: 20;
+      box-shadow: -8px 0 24px #0008; }
+    .grid[data-count="5"], .grid[data-count="6"], .grid[data-count="many"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tile .media[data-video-count="2"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Screen A: authentication -->
+<section id="screen-auth" class="screen active">
+  <div class="center">
+    <div class="card">
+      <h1>LearnSpaces video test</h1>
+      <p class="muted">Sign in with a real teacher, admin or student account. The access
+        token stays in this tab's memory and is not saved to storage.</p>
+      <form id="login-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <div class="row" style="margin-top:.9rem">
+          <button class="primary" type="submit" id="login-btn">Log in</button>
+          <button type="button" id="health-btn">Check API</button>
+        </div>
+      </form>
+      <div id="auth-error" class="error" hidden></div>
+      <div id="auth-ok" class="notice" hidden></div>
+    </div>
+    <p class="hint">Test harness only. Do not enable it for general users.</p>
+  </div>
+</section>
+
+<!-- Screen B: lobby -->
+<section id="screen-lobby" class="screen">
+  <div class="lobby">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h1 style="margin:0">Classroom lobby</h1>
+        <div class="muted" id="whoami"></div>
+      </div>
+      <div class="row">
+        <button id="lobby-diagnostics-btn" type="button">Diagnostics</button>
+        <button id="logout-btn" type="button">Log out</button>
+      </div>
+    </div>
+    <div id="lobby-error" class="error" hidden></div>
+    <div id="lobby-notice" class="notice" hidden></div>
+
+    <div class="card" style="margin-top:1rem">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Your classrooms</h2>
+        <button id="refresh-btn" type="button">Refresh</button>
+      </div>
+      <div id="classroom-list" class="stack" style="margin-top:.7rem"></div>
+    </div>
+
+    <div class="card" id="student-session-panel" style="margin-top:1rem" hidden>
+      <h2 style="margin-top:0">Class session</h2>
+      <p id="student-session-state" class="muted" role="status" aria-live="polite">Select a classroom to check for a live class.</p>
+      <div id="student-session-list" class="stack"></div>
+    </div>
+
+    <div class="card" id="teacher-panel" style="margin-top:1rem" hidden>
+      <h2 style="margin-top:0">Teacher tools</h2>
+      <form id="create-classroom-form" class="row" style="align-items:flex-end">
+        <div style="flex:1;min-width:180px">
+          <label for="classroom-name">New classroom name</label>
+          <input id="classroom-name" placeholder="English B1" required maxlength="200">
+        </div>
+        <button class="primary" type="submit">Create classroom</button>
+      </form>
+
+      <hr style="border-color:var(--line);margin:1rem 0">
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1;min-width:180px">
+          <label for="session-title">Session title (optional)</label>
+          <input id="session-title" placeholder="Week 1" maxlength="200">
+        </div>
+        <button id="create-session-btn" type="button">Create session</button>
+        <button id="start-session-btn" type="button" disabled>Start session</button>
+      </div>
+      <div id="session-list" class="stack" style="margin-top:.7rem"></div>
+
+      <hr style="border-color:var(--line);margin:1rem 0">
+      <h2>Enrol a student</h2>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1;min-width:180px">
+          <label for="student-select">Student account</label>
+          <select id="student-select"><option value="">Select a classroom first</option></select>
+        </div>
+        <button id="enrol-btn" type="button">Enrol</button>
+      </div>
+      <div id="member-list" class="stack" style="margin-top:.7rem"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Screen C: live classroom -->
+<section id="screen-room" class="screen">
+  <div class="room">
+    <header class="topbar">
+      <span class="brand">LearnSpaces</span>
+      <span class="pill" id="room-name">classroom</span>
+      <span class="pill" id="connection-pill">connecting</span>
+      <span class="pill" id="participant-pill">0 participants</span>
+      <span style="flex:1"></span>
+      <button id="audio-unlock-btn" type="button" hidden>Enable audio</button>
+      <button id="side-toggle-btn" type="button">Panel</button>
+      <button id="leave-btn" type="button">Leave</button>
+      <button id="end-class-btn" class="danger" type="button" hidden>End class</button>
+    </header>
+    <div class="stage">
+      <div class="grid" id="video-grid"></div>
+      <aside class="side" id="side-panel">
+        <section>
+          <h3>Participants</h3>
+          <div id="participant-list" class="kv"></div>
+        </section>
+        <section>
+          <h3>Devices</h3>
+          <label for="camera-select">Camera</label>
+          <select id="camera-select"></select>
+          <label for="microphone-select">Microphone</label>
+          <select id="microphone-select"></select>
+        </section>
+        <section>
+          <h3>Connection diagnostics</h3>
+          <div id="diagnostics" class="kv"></div>
+          <div class="row" style="margin-top:.5rem">
+            <button id="copy-diag-btn" type="button">Copy diagnostics</button>
+          </div>
+          <pre class="report" id="diag-report" hidden></pre>
+          <p class="hint">Values come from WebRTC statistics. Unsupported metrics show N/A.</p>
+        </section>
+      </aside>
+    </div>
+    <footer class="bottombar">
+      <button id="mic-btn" type="button" title="Microphone">Mic on</button>
+      <button id="cam-btn" type="button" title="Camera">Camera on</button>
+      <button id="share-btn" type="button" title="Share screen">Share</button>
+      <button id="panel-btn" type="button">Panel</button>
+      <button id="leave-btn-2" type="button">Leave</button>
+    </footer>
+  </div>
+  <div id="room-error" class="error" style="position:fixed;left:1rem;right:1rem;bottom:5.5rem;z-index:30" hidden></div>
+</section>
+
+<!-- livekit-client 2.26.3 (Apache-2.0). Served from this repository so the
+     harness does not depend on a CDN. See /test/vendor/VERSION.txt. -->
+<script src="/test/vendor/livekit-client.umd.min.js"></script>
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ state */
+const state = {
+  token: null,          // JWT in memory only
+  user: null,
+  organisation: null,
+  classrooms: [],
+  classroom: null,
+  sessions: [],
+  session: null,
+  room: null,
+  ws: null,
+  reconnects: 0,
+  lastStats: { at: 0, inBytes: 0, outBytes: 0, samples: {} },
+  diagTimer: null,
+  micOn: true,
+  camOn: true,
+  sharing: false,
+  leaving: false,
+  reconnectAttempts: 0,
+  endedSessionId: null,  // terminal per session: never reconnect after it ends
+  sessionPollTimer: null,
+  sessionPollRunning: false,
+  wsReconnectTimer: null,
+  studentSessionState: "waiting",
+};
+
+const API = "";                       // same origin
+const LK = window.LivekitClient;
+const $ = (id) => document.getElementById(id);
+const show = (screen) => {
+  for (const el of document.querySelectorAll(".screen")) el.classList.remove("active");
+  $(screen).classList.add("active");
+};
+const setError = (id, message) => {
+  const el = $(id);
+  if (!message) { el.hidden = true; el.textContent = ""; return; }
+  el.hidden = false; el.textContent = message;
+};
+const setNotice = (id, message) => {
+  const el = $(id);
+  if (!message) { el.hidden = true; el.textContent = ""; return; }
+  el.hidden = false; el.textContent = message;
+};
+const errText = (body, fallback) =>
+  body?.error?.message || body?.detail || fallback;
+
+/* ------------------------------------------------------------------- api */
+async function api(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  if (options.body && !(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+  const response = await fetch(API + path, { ...options, headers });
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!response.ok) {
+    const error = new Error(errText(body, `Request failed (${response.status})`));
+    error.status = response.status; error.body = body;
+    if (response.status === 401 && state.token) {
+      showAuth("Your session expired. Log in again.");
+      throw error;
+    }
+    throw error;
+  }
+  return body;
+}
+
+/* --------------------------------------------------------- authentication */
+function showAuth(message) {
+  stopSessionPolling();
+  closeClassroomSocket();
+  state.token = null; state.user = null;
+  setNotice("auth-ok", "");
+  setError("auth-error", message || "");
+  show("screen-auth");
+}
+
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("login-btn").disabled = true;
+  setError("auth-error", "");
+  try {
+    const body = await api("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        email: $("email").value.trim(),
+        password: $("password").value,
+      }),
+    });
+    state.token = body.access_token;
+    state.user = body.user;
+    state.organisation = body.organisation;
+    $("password").value = "";
+    await enterLobby();
+  } catch (error) {
+    setError("auth-error", error.status === 401
+      ? "Email or password is incorrect."
+      : error.message);
+  } finally {
+    $("login-btn").disabled = false;
+  }
+});
+
+$("health-btn").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/health");
+    setNotice("auth-ok", response.ok ? "API is up." : `API returned ${response.status}.`);
+  } catch {
+    setNotice("auth-ok", "API is not reachable.");
+  }
+});
+
+$("logout-btn").addEventListener("click", async () => {
+  await leaveRoom({ silent: true });
+  showAuth("");
+});
+
+/* ------------------------------------------------------------------ lobby */
+async function enterLobby() {
+  setError("lobby-error", "");
+  show("screen-lobby");
+  $("whoami").textContent =
+    `${state.user.full_name} · ${state.user.role} · ${state.organisation.name}`;
+  $("teacher-panel").hidden = !["teacher", "admin"].includes(state.user.role);
+  $("student-session-panel").hidden = state.user.role !== "student";
+  if (["teacher", "admin"].includes(state.user.role)) await loadStudents();
+  await loadClassrooms();
+  if (state.pendingClassroomId) {
+    const invited = state.classrooms.find((c) => c.id === state.pendingClassroomId);
+    state.pendingClassroomId = null;
+    if (invited) await selectClassroom(invited);
+    else setError("lobby-error", "That invite link points to a classroom you cannot access.");
+  }
+}
+
+async function loadClassrooms() {
+  try {
+    state.classrooms = await api("/api/v1/classrooms");
+    const list = $("classroom-list");
+    list.innerHTML = "";
+    if (!state.classrooms.length) {
+      list.innerHTML = `<p class="muted">No classrooms yet. ${
+        ["teacher", "admin"].includes(state.user.role) ? "Create one below." : "Ask your teacher to enrol you."
+      }</p>`;
+      return;
+    }
+    for (const classroom of state.classrooms) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.style.background = "var(--panel-2)";
+      const title = document.createElement("strong");
+      title.textContent = classroom.name;
+      const meta = document.createElement("div");
+      meta.className = "muted";
+      meta.textContent = [classroom.subject, classroom.status].filter(Boolean).join(" · ");
+      const actions = document.createElement("div");
+      actions.className = "row";
+      actions.style.marginTop = ".5rem";
+
+      const open = document.createElement("button");
+      open.textContent = "Open";
+      open.onclick = () => selectClassroom(classroom);
+      actions.append(open);
+
+      const invite = document.createElement("button");
+      invite.textContent = "Copy invite";
+      invite.onclick = () => copyInvite(classroom);
+      actions.append(invite);
+
+      if (["teacher", "admin"].includes(state.user.role)) {
+        const members = document.createElement("button");
+        members.textContent = "Members";
+        members.onclick = () => selectClassroom(classroom, { loadMembers: true });
+        actions.append(members);
+      }
+      card.append(title, meta, actions);
+      list.append(card);
+    }
+  } catch (error) {
+    setError("lobby-error", error.message);
+  }
+}
+
+async function copyInvite(classroom) {
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "";
+  url.pathname = "/test/classroom";
+  url.searchParams.set("classroom", classroom.id);
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    setNotice("lobby-notice", `Invite link copied for ${classroom.name}. It still requires login and enrolment.`);
+  } catch {
+    setNotice("lobby-notice", url.toString());
+  }
+}
+
+async function selectClassroom(classroom, options = {}) {
+  state.classroom = classroom;
+  const selectedUrl = new URL(location.href);
+  if (selectedUrl.searchParams.get("classroom") !== classroom.id) {
+    selectedUrl.searchParams.set("classroom", classroom.id);
+    history.replaceState(null, "", selectedUrl);
+  }
+  connectClassroomSocket();
+  startSessionPolling();
+  if (state.user.role === "student") {
+    setStudentSessionState("waiting", "Checking for a live class…");
+    $("student-session-list").replaceChildren();
+  }
+  setError("lobby-error", "");
+  setNotice("lobby-notice", `Selected ${classroom.name}.`);
+  try {
+    state.sessions = await api(`/api/v1/classrooms/${classroom.id}/sessions`);
+    renderSessions();
+    renderStudentSessions();
+    if (options.loadMembers) await loadMembers();
+    if (["teacher", "admin"].includes(state.user.role)) await loadStudents();
+    $("start-session-btn").disabled = !state.sessions.find((s) => s.status === "scheduled");
+  } catch (error) {
+    setError("lobby-error", error.message);
+  }
+}
+
+function renderSessions() {
+  const list = $("session-list");
+  list.innerHTML = "";
+  if (!state.sessions.length) {
+    list.innerHTML = `<p class="muted">No sessions for this classroom.</p>`;
+    return;
+  }
+  for (const session of state.sessions) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.justifyContent = "space-between";
+    const label = document.createElement("div");
+    label.innerHTML = `<strong>${escapeHtml(session.title || "Session")}</strong>
+      <span class="pill ${session.status === "live" ? "live" : ""}">${escapeHtml(session.status)}</span>`;
+    const actions = document.createElement("div");
+    actions.className = "row";
+
+    if (session.status === "live") {
+      const join = document.createElement("button");
+      join.className = "primary";
+      join.textContent = "Join live";
+      join.onclick = () => joinLive(session);
+      actions.append(join);
+      if (["teacher", "admin"].includes(state.user.role)) {
+        const end = document.createElement("button");
+        end.className = "danger";
+        end.textContent = "End class";
+        end.onclick = () => endClass(session);
+        actions.append(end);
+      }
+    }
+    if (session.status === "scheduled" && ["teacher", "admin"].includes(state.user.role)) {
+      const start = document.createElement("button");
+      start.textContent = "Start";
+      start.onclick = () => startSession(session);
+      actions.append(start);
+    }
+    row.append(label, actions);
+    list.append(row);
+  }
+}
+
+function setStudentSessionState(stateName, message) {
+  state.studentSessionState = stateName;
+  const status = $("student-session-state");
+  if (status) status.textContent = message;
+  if (state.room && state.user?.role === "student") {
+    setConn(stateName === "connected" ? "connected" : stateName, stateName === "disconnected" || stateName === "ended");
+  }
+}
+
+function renderStudentSessions() {
+  if (state.user?.role !== "student") return;
+  const list = $("student-session-list");
+  list.replaceChildren();
+  const sessions = state.sessions.filter((item) => ["live", "scheduled"].includes(item.status));
+  const liveSessions = sessions.filter((item) => item.status === "live");
+  if (!state.classroom) {
+    setStudentSessionState("waiting", "Select an enrolled classroom to check for a live class.");
+    return;
+  }
+  if (!liveSessions.length) {
+    const scheduled = sessions.some((item) => item.status === "scheduled");
+    setStudentSessionState("waiting", scheduled
+      ? "Waiting for your teacher to start class… This page checks automatically."
+      : "No live class is available right now.");
+    return;
+  }
+
+  if (state.studentSessionState === "waiting" || state.studentSessionState === "ended") {
+    setStudentSessionState("waiting", "Your class is live. Join when you are ready.");
+  }
+  for (const session of liveSessions) {
+    const card = document.createElement("div");
+    card.className = "row";
+    card.style.justifyContent = "space-between";
+    const title = document.createElement("strong");
+    title.textContent = session.title || "Live class";
+    const join = document.createElement("button");
+    join.className = "primary";
+    join.textContent = state.studentSessionState === "joining" ? "Joining…" : "Join Class";
+    join.disabled = state.studentSessionState === "joining";
+    join.onclick = () => joinLive(session);
+    card.append(title, join);
+    list.append(card);
+  }
+}
+
+function startSessionPolling() {
+  if (state.sessionPollTimer) clearInterval(state.sessionPollTimer);
+  state.sessionPollTimer = null;
+  if (state.user?.role !== "student" || !state.classroom) return;
+  state.sessionPollTimer = setInterval(() => refreshClassroomSessions(), 4000);
+}
+
+function stopSessionPolling() {
+  if (state.sessionPollTimer) clearInterval(state.sessionPollTimer);
+  state.sessionPollTimer = null;
+}
+
+async function refreshClassroomSessions() {
+  if (!state.classroom || state.sessionPollRunning || !state.token) return;
+  state.sessionPollRunning = true;
+  try {
+    const classroomId = state.classroom.id;
+    const sessions = await api(`/api/v1/classrooms/${classroomId}/sessions`);
+    if (state.classroom?.id !== classroomId) return;
+    state.sessions = sessions;
+    renderSessions();
+    renderStudentSessions();
+    const joined = state.session && sessions.find((item) => item.id === state.session.id);
+    if (joined && joined.status === "ended") await handleClassEnded(joined.id);
+  } catch (error) {
+    if (error.status === 401) return;
+    setStudentSessionState("disconnected", "Connection to the classroom was interrupted. Retrying…");
+  } finally {
+    state.sessionPollRunning = false;
+  }
+}
+
+async function createSession() {
+  if (!state.classroom) { setError("lobby-error", "Select a classroom first."); return; }
+  try {
+    await api(`/api/v1/classrooms/${state.classroom.id}/sessions`, {
+      method: "POST",
+      body: JSON.stringify({ title: $("session-title").value.trim() || null }),
+    });
+    setNotice("lobby-notice", "Session created.");
+    await selectClassroom(state.classroom);
+  } catch (error) { setError("lobby-error", error.message); }
+}
+
+async function startSession(session) {
+  if (!state.classroom) return;
+  try {
+    const started = await api(
+      `/api/v1/classrooms/${state.classroom.id}/sessions/${session.id}/start`,
+      { method: "POST" },
+    );
+    setNotice("lobby-notice", "Session is live.");
+    await selectClassroom(state.classroom);
+    await joinLive(started);
+  } catch (error) { setError("lobby-error", error.message); }
+}
+
+async function endClass(session) {
+  if (!state.classroom) return;
+  if (!confirm("End this class for everyone?")) return;
+  try {
+    const ended = await api(
+      `/api/v1/classrooms/${state.classroom.id}/sessions/${session.id}/end`,
+      { method: "POST" },
+    );
+    state.endedSessionId = session.id;
+    if (ended.media_cleanup_status === "complete") {
+      setNotice("lobby-notice", "Class ended and the media room was closed.");
+    } else {
+      setNotice(
+        "lobby-notice",
+        `Class ended. Media room cleanup is ${ended.media_cleanup_status}; a teacher can retry it.`,
+      );
+    }
+    await leaveRoom({ silent: true });
+    await selectClassroom(state.classroom);
+  } catch (error) { setError("lobby-error", error.message); }
+}
+
+$("create-classroom-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const classroom = await api("/api/v1/classrooms", {
+      method: "POST",
+      body: JSON.stringify({ name: $("classroom-name").value.trim() }),
+    });
+    $("classroom-name").value = "";
+    await loadClassrooms();
+    await selectClassroom(classroom);
+  } catch (error) { setError("lobby-error", error.message); }
+});
+
+$("refresh-btn").onclick = () => loadClassrooms();
+$("create-session-btn").onclick = createSession;
+$("start-session-btn").onclick = () => {
+  const scheduled = state.sessions.find((s) => s.status === "scheduled");
+  if (scheduled) startSession(scheduled);
+};
+
+let studentCache = [];
+async function loadStudents() {
+  try {
+    studentCache = await api("/api/v1/users?role=student");
+    renderStudentOptions();
+  } catch { /* not fatal for the lobby */ }
+}
+function renderStudentOptions() {
+  const select = $("student-select");
+  select.innerHTML = "";
+  if (!state.classroom) {
+    select.innerHTML = `<option value="">Select a classroom first</option>`;
+    return;
+  }
+  if (!studentCache.length) {
+    select.innerHTML = `<option value="">No student accounts yet</option>`;
+    return;
+  }
+  for (const student of studentCache) {
+    const option = document.createElement("option");
+    option.value = student.id;
+    option.textContent = `${student.full_name} (${student.email})`;
+    select.append(option);
+  }
+}
+
+async function loadMembers() {
+  if (!state.classroom) return;
+  try {
+    const members = await api(`/api/v1/classrooms/${state.classroom.id}/members`);
+    const list = $("member-list");
+    list.innerHTML = members.length ? "" : `<p class="muted">No active members.</p>`;
+    for (const member of members) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.style.justifyContent = "space-between";
+      row.innerHTML = `<span>${escapeHtml(member.user_id)} · ${member.role}</span>`;
+      list.append(row);
+    }
+  } catch (error) { setError("lobby-error", error.message); }
+}
+
+$("enrol-btn").onclick = async () => {
+  if (!state.classroom) { setError("lobby-error", "Select a classroom first."); return; }
+  const userId = $("student-select").value;
+  if (!userId) { setError("lobby-error", "Choose a student account."); return; }
+  try {
+    await api(`/api/v1/classrooms/${state.classroom.id}/students`, {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    });
+    setNotice("lobby-notice", "Student enrolled.");
+    await loadMembers();
+  } catch (error) { setError("lobby-error", error.message); }
+};
+
+/* ------------------------------------------------------------- lobby diag */
+$("lobby-diagnostics-btn").onclick = () => {
+  const lines = [
+    "LearnSpaces test harness",
+    `user role: ${state.user?.role || "none"}`,
+    `classrooms: ${state.classrooms.length}`,
+    `selected classroom: ${state.classroom ? "yes" : "no"}`,
+    `sessions: ${state.sessions.length}`,
+    `livekit sdk: ${LK ? "loaded" : "missing"}`,
+    `mediaDevices: ${navigator.mediaDevices ? "yes" : "no"}`,
+  ];
+  alert(lines.join("\n"));
+};
+
+/* -------------------------------------------------------------- live room */
+async function joinLive(session) {
+  if (!state.classroom) return;
+  if (state.endedSessionId === session.id || session.status !== "live") {
+    setStudentSessionState("ended", "This class has ended. Ask your teacher if you need help.");
+    setError("lobby-error", "This class is no longer live.");
+    await refreshClassroomSessions();
+    return;
+  }
+  setError("lobby-error", "");
+  setStudentSessionState("joining", "Joining your class…");
+  try {
+    const token = await api(
+      `/api/v1/classrooms/${state.classroom.id}/sessions/${session.id}/video-token`,
+    );
+    state.session = session;
+    await enterRoom(token);
+  } catch (error) {
+    const ended = error.status === 404;
+    setStudentSessionState(ended ? "ended" : "disconnected", ended
+      ? "This class has ended. Ask your teacher if you need help."
+      : "Could not join. Check your connection and try again.");
+    setError("lobby-error", ended ? "This session is not live any more." : error.message);
+    await refreshClassroomSessions();
+  }
+}
+
+async function enterRoom(videoToken) {
+  show("screen-room");
+  setError("room-error", "");
+  $("room-name").textContent = state.classroom.name;
+  $("participant-pill").textContent = "0 participants";
+  $("end-class-btn").hidden = !["teacher", "admin"].includes(state.user.role);
+  $("share-btn").hidden = !["teacher", "admin"].includes(state.user.role);
+  setConn("connecting");
+  setStudentSessionState("joining", "Connecting to your class…");
+
+  state.leaving = false;
+  state.reconnectAttempts = 0;
+  const room = new LK.Room({ adaptiveStream: true, dynacast: true });
+  state.room = room;
+  wireRoom(room);
+  try {
+    await room.connect(videoToken.url, videoToken.token);
+  } catch (error) {
+    setError("room-error", `Could not connect to the media server: ${error.message}`);
+    setConn("failed", true);
+    setStudentSessionState("disconnected", "Disconnected. Return to the lobby and try Join Class again.");
+    return;
+  }
+  setConn("connected");
+  setStudentSessionState("connected", "Connected to class.");
+
+  // Ask for a camera and microphone; failures are shown but not fatal.
+  await enableCamera(true);
+  await enableMicrophone(true);
+  await populateDevices();
+  await refreshParticipants();
+
+  try { await room.startAudio(); } catch { $("audio-unlock-btn").hidden = false; }
+
+  connectClassroomSocket();
+  startDiagnostics();
+}
+
+function wireRoom(room) {
+  const R = LK.RoomEvent;
+  room
+    .on(R.ParticipantConnected, () => { refreshParticipants(); })
+    .on(R.ParticipantDisconnected, (participant) => {
+      removeTile(participant.identity);
+      refreshParticipants();
+    })
+    .on(R.TrackSubscribed, (track, publication, participant) => {
+      attachTrack(track, participant, false, publication);
+      refreshParticipants();
+    })
+    .on(R.TrackUnsubscribed, (track, publication, participant) => {
+      detachTrack(track, participant, publication);
+      renderTile(participant);
+    })
+    .on(R.LocalTrackPublished, () => { renderLocalTile(); refreshParticipants(); })
+    .on(R.LocalTrackUnpublished, () => { renderLocalTile(); refreshParticipants(); })
+    .on(R.TrackMuted, () => { refreshParticipants(); })
+    .on(R.TrackUnmuted, () => { refreshParticipants(); })
+    .on(R.ActiveSpeakersChanged, (speakers) => {
+      const ids = new Set(speakers.map((p) => p.identity));
+      for (const tile of document.querySelectorAll(".tile")) {
+        tile.querySelector(".label")?.classList.toggle("speaking", ids.has(tile.dataset.identity));
+      }
+    })
+    .on(R.Reconnecting, () => { state.reconnects += 1; setConn("reconnecting"); })
+    .on(R.Reconnected, async () => {
+      setConn("connected");
+      setStudentSessionState("connected", "Connected to class.");
+      await refreshParticipants();
+    })
+    .on(R.TrackSubscriptionFailed, (trackSid, participant) => {
+      setError("room-error", `Could not subscribe to a track from ${participant?.name || "a participant"}.`);
+    })
+    .on(R.Disconnected, (reason) => {
+      setConn("disconnected", true);
+      setStudentSessionState("disconnected", "Connection lost. Trying to reconnect…");
+      stopDiagnostics();
+      if (state.leaving) return;
+      if (state.session && state.endedSessionId === state.session.id) {
+        setConn("ended", true);
+        setError("room-error", "The class has ended. Reconnecting is not allowed.");
+        return;
+      }
+      if (reason !== LK.DisconnectReason.CLIENT_INITIATED) {
+        setError("room-error", "Disconnected. Trying to get a fresh token and reconnect…");
+        renewAndReconnect();
+      }
+    })
+    .on(R.ConnectionQualityChanged, () => refreshParticipants());
+}
+
+async function renewAndReconnect() {
+  // LiveKit tokens expire. A reconnect gets a fresh token from the backend.
+  // A class that ended is terminal: never request another token.
+  if (state.session && state.endedSessionId === state.session.id) {
+    setError("room-error", "The class has ended. Reconnecting is not allowed.");
+    return;
+  }
+  if (state.reconnectAttempts >= 2 || !state.classroom || !state.session) {
+    setError("room-error", "Reconnect failed. Join again from the lobby.");
+    return;
+  }
+  state.reconnectAttempts += 1;
+  setStudentSessionState("joining", "Reconnecting to class…");
+  try {
+    const fresh = await api(
+      `/api/v1/classrooms/${state.classroom.id}/sessions/${state.session.id}/video-token`,
+    );
+    await state.room.connect(fresh.url, fresh.token);
+    setConn("connected");
+    setStudentSessionState("connected", "Connected to class.");
+    setError("room-error", "");
+    state.reconnectAttempts = 0;
+    await refreshParticipants();
+    startDiagnostics();
+  } catch (error) {
+    setStudentSessionState("disconnected", "Disconnected. Leave and use Join Class to try again.");
+    setError("room-error", `Reconnect failed: ${error.message}`);
+  }
+}
+
+function setConn(text, bad = false) {
+  const pill = $("connection-pill");
+  pill.textContent = text;
+  pill.className = `pill ${bad ? "bad" : text === "connected" ? "live" : ""}`;
+}
+
+async function enableCamera(on) {
+  if (!state.room) return;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("This browser cannot access a camera.");
+    }
+    // Let LiveKit/browser select the default device; never send an empty or
+    // stale deviceId as an exact media constraint.
+    await state.room.localParticipant.setCameraEnabled(on);
+    state.camOn = on;
+  } catch (error) {
+    state.camOn = false;
+    setError("room-error", `Camera unavailable: ${error.message}. You can join audio-only.`);
+  }
+  updateControlButtons();
+  renderLocalTile();
+}
+
+async function enableMicrophone(on) {
+  if (!state.room) return;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("This browser cannot access a microphone.");
+    }
+    await state.room.localParticipant.setMicrophoneEnabled(on);
+    state.micOn = on;
+  } catch (error) {
+    state.micOn = false;
+    setError("room-error", `Microphone unavailable: ${error.message}. You can still watch and listen.`);
+  }
+  updateControlButtons();
+  refreshParticipants();
+}
+
+function updateControlButtons() {
+  $("mic-btn").textContent = state.micOn ? "Mic on" : "Mic off";
+  $("mic-btn").classList.toggle("off", !state.micOn);
+  $("cam-btn").textContent = state.camOn ? "Camera on" : "Camera off";
+  $("cam-btn").classList.toggle("off", !state.camOn);
+  $("share-btn").textContent = state.sharing ? "Stop share" : "Share";
+  $("share-btn").classList.toggle("off", state.sharing);
+}
+
+$("mic-btn").onclick = async () => {
+  if (!state.room) return;
+  await enableMicrophone(!state.micOn);
+  try { await state.room.startAudio(); } catch { /* needs gesture; button is one */ }
+};
+$("cam-btn").onclick = () => enableCamera(!state.camOn);
+$("share-btn").onclick = async () => {
+  if (!state.room) return;
+  try {
+    await state.room.localParticipant.setScreenShareEnabled(!state.sharing);
+    state.sharing = !state.sharing;
+  } catch (error) {
+    setError("room-error", `Screen share failed: ${error.message}`);
+  }
+  updateControlButtons();
+  renderLocalTile();
+};
+
+/* ------------------------------------------------------------- video grid */
+function tileFor(identity) {
+  let tile = document.querySelector(`.tile[data-identity="${CSS.escape(identity)}"]`);
+  if (tile) return tile;
+  tile = document.createElement("div");
+  tile.className = "tile";
+  tile.dataset.identity = identity;
+  const media = document.createElement("div");
+  media.className = "media";
+  media.dataset.videoCount = "0";
+  const placeholder = document.createElement("div");
+  placeholder.className = "placeholder";
+  placeholder.textContent = "…";
+  const label = document.createElement("div");
+  label.className = "label";
+  const name = document.createElement("span");
+  label.append(name);
+  tile.append(media, placeholder, label);
+  $("video-grid").append(tile);
+  updateParticipantCount();
+  return tile;
+}
+
+function metaOf(participant) {
+  try { return JSON.parse(participant.metadata || "{}"); } catch { return {}; }
+}
+
+function renderTile(participant) {
+  const tile = tileFor(participant.identity);
+  const label = tile.querySelector(".label");
+  const meta = metaOf(participant);
+  const publications = [...participant.trackPublications.values()];
+  const activeSources = new Set(publications
+    .filter((pub) => pub.track?.kind === "video" && !pub.isMuted)
+    .map((pub) => videoSourceKey(pub.track, pub)));
+  const hasVideo = activeSources.size > 0;
+  const mediaContainer = tile.querySelector(".media");
+  mediaContainer.dataset.videoCount = String(activeSources.size);
+  mediaContainer.querySelectorAll("video[data-source]").forEach((video) => {
+    const active = activeSources.has(video.dataset.source);
+    video.style.display = active ? "block" : "none";
+    video.setAttribute("aria-hidden", String(!active));
+  });
+  label.querySelector("span").textContent =
+    `${participant.name || participant.identity}${meta.role ? ` · ${meta.role}` : ""}`;
+  const micOn = [...participant.trackPublications.values()].some(
+    (pub) => pub.track && pub.track.kind === "audio" && !pub.isMuted,
+  );
+  label.dataset.mic = micOn ? "on" : "off";
+  const placeholder = tile.querySelector(".placeholder");
+  placeholder.hidden = hasVideo;
+  if (!hasVideo) {
+    placeholder.textContent = (participant.name || "?").slice(0, 2).toUpperCase();
+  }
+  updateParticipantCount();
+}
+
+function videoSourceKey(track, publication) {
+  const source = publication?.source ?? track?.source;
+  if (source === LK.Track.Source.ScreenShare) return "screen_share";
+  if (source === LK.Track.Source.Camera) return "camera";
+  return track?.kind === "video" ? "video" : "audio";
+}
+
+function attachTrack(track, participant, local = false, publication = null) {
+  const tile = tileFor(participant.identity);
+  const video = track.kind === "video";
+  const source = videoSourceKey(track, publication);
+  const container = video ? tile.querySelector(".media") : tile;
+  let media = video
+    ? container.querySelector(`video[data-source="${CSS.escape(source)}"]`)
+    : container.querySelector(`audio[data-track-sid="${CSS.escape(track.sid || source)}"]`);
+  if (!media) {
+    media = document.createElement(video ? "video" : "audio");
+    media.autoplay = true;
+    media.playsInline = true;
+    if (video) {
+      media.dataset.source = source;
+    } else {
+      media.dataset.trackSid = track.sid || source;
+      media.hidden = true;
+    }
+    container.append(media);
+  }
+  media.muted = local;
+  try {
+    if (!track.attachedElements?.includes(media)) track.attach(media);
+  } catch { track.attach(media); }
+  if (video) {
+    media.style.display = "block";
+    tile.querySelector(".placeholder").hidden = true;
+  }
+  media.play().catch(() => {
+    if (!local) $("audio-unlock-btn").hidden = false;
+  });
+  renderTile(participant);
+}
+
+function detachTrack(track, participant, publication = null) {
+  const tile = document.querySelector(`.tile[data-identity="${CSS.escape(participant.identity)}"]`);
+  if (!tile) return;
+  const video = track.kind === "video";
+  const source = videoSourceKey(track, publication);
+  const media = video
+    ? tile.querySelector(`video[data-source="${CSS.escape(source)}"]`)
+    : tile.querySelector(`audio[data-track-sid="${CSS.escape(track.sid || source)}"]`);
+  if (!media) return;
+  try { track.detach(media); } catch { /* preserve the stable tile if detach races */ }
+  media.pause();
+  media.srcObject = null;
+  if (video) media.style.display = "none";
+}
+
+function renderLocalTile() {
+  const participant = state.room?.localParticipant;
+  if (!participant) return;
+  renderTile(participant);
+  const camera = participant.getTrackPublication(LK.Track.Source.Camera);
+  if (camera?.track && !camera.isMuted) {
+    attachTrack(camera.track, participant, true, camera);
+  } else {
+    const tile = tileFor(participant.identity);
+    tile.querySelector(".placeholder").hidden = false;
+    tile.querySelector(".placeholder").textContent =
+      (state.user.full_name || "You").slice(0, 2).toUpperCase();
+    renderTile(participant);
+  }
+}
+
+function removeTile(identity) {
+  document.querySelectorAll(`.tile[data-identity="${CSS.escape(identity)}"]`).forEach((tile) => tile.remove());
+  updateParticipantCount();
+}
+
+async function refreshParticipants() {
+  if (!state.room) return;
+  const participants = [state.room.localParticipant, ...state.room.remoteParticipants.values()];
+  for (const participant of participants) renderTile(participant);
+  // Re-check every publication so a late subscription still attaches.
+  for (const participant of participants) {
+    for (const publication of participant.trackPublications.values()) {
+      if (publication.track) {
+        attachTrack(
+          publication.track,
+          participant,
+          participant === state.room.localParticipant,
+          publication,
+        );
+      }
+    }
+  }
+  const list = $("participant-list");
+  list.innerHTML = "";
+  for (const participant of participants) {
+    const meta = metaOf(participant);
+    const row = document.createElement("div");
+    row.style.display = "contents";
+    row.innerHTML = `<dt>${escapeHtml(participant.name || participant.identity)}</dt>
+      <dd>${escapeHtml(meta.role || "?")}${participant === state.room.localParticipant ? " · you" : ""}</dd>`;
+    list.append(row);
+  }
+  updateParticipantCount();
+}
+
+function updateParticipantCount() {
+  const tiles = [...document.querySelectorAll(".tile")];
+  const count = new Set(tiles.map((tile) => tile.dataset.identity)).size;
+  $("video-grid").dataset.count = count > 6 ? "many" : String(count);
+  $("participant-pill").textContent = `${count} participant${count === 1 ? "" : "s"}`;
+}
+
+/* ------------------------------------------------- classroom presence socket */
+function connectClassroomSocket() {
+  if (!state.classroom || !state.token || !window.WebSocket) return;
+  if (state.ws && state.wsClassroomId === state.classroom.id
+      && [WebSocket.CONNECTING, WebSocket.OPEN].includes(state.ws.readyState)) return;
+  closeClassroomSocket();
+  const url = new URL(`/api/v1/ws/classrooms/${state.classroom.id}`, location.href);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  url.searchParams.set("token", state.token);
+  try {
+    const socket = new WebSocket(url);
+    state.ws = socket;
+    state.wsClassroomId = state.classroom.id;
+    socket.classroomId = state.classroom.id;
+    socket.onopen = () => {
+      if (state.wsReconnectTimer) clearTimeout(state.wsReconnectTimer);
+      state.wsReconnectTimer = null;
+    };
+    socket.onmessage = async (event) => {
+      let message = null;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === "classroom.session_started") {
+        await refreshClassroomSessions();
+        if (state.user?.role === "student") {
+          setNotice("lobby-notice", "Your teacher started class. Join when you are ready.");
+        }
+      } else if (message.type === "classroom.session_ended") {
+        await handleClassEnded(message.session_id);
+      }
+    };
+    socket.onclose = () => {
+      if (state.ws !== socket) return;
+      state.ws = null;
+      if (!state.token || !state.classroom || state.classroom.id !== socket.classroomId) return;
+      state.wsReconnectTimer = setTimeout(connectClassroomSocket, 3000);
+    };
+  } catch { /* the media room still works without presence */ }
+}
+
+async function handleClassEnded(sessionId) {
+  if (!sessionId) return;
+  state.endedSessionId = sessionId;
+  const wasInEndedSession = state.session?.id === sessionId;
+  if (wasInEndedSession && state.room) {
+    setError("room-error", "The teacher ended this class. Reconnecting is disabled.");
+    await leaveRoom({ silent: true });
+    show("screen-lobby");
+  }
+  if (wasInEndedSession) state.session = null;
+  if (state.classroom) await refreshClassroomSessions();
+  if (state.user?.role === "student") {
+    setStudentSessionState("ended", "Your teacher ended this class.");
+    setNotice("lobby-notice", "The class has ended.");
+  }
+}
+
+function detachAll(participant) {
+  if (!participant?.trackPublications) return;
+  participant.trackPublications.forEach((publication) => {
+    try {
+      if (publication.track?.detach) publication.track.detach().forEach((node) => node.remove());
+    } catch { /* ignore */ }
+  });
+}
+
+function closeClassroomSocket() {
+  if (state.wsReconnectTimer) clearTimeout(state.wsReconnectTimer);
+  state.wsReconnectTimer = null;
+  if (state.ws) { try { state.ws.close(); } catch { /* ignore */ } }
+  state.ws = null;
+  state.wsClassroomId = null;
+}
+
+/* ------------------------------------------------------------- diagnostics */
+function startDiagnostics() {
+  stopDiagnostics();
+  state.diagTimer = setInterval(collectDiagnostics, 3000);
+  setTimeout(collectDiagnostics, 600);
+}
+
+function stopDiagnostics() {
+  if (state.diagTimer) clearInterval(state.diagTimer);
+  state.diagTimer = null;
+}
+
+function num(value, digits = 0) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value.toFixed(digits)
+    : "N/A";
+}
+
+function allTracks() {
+  const out = [];
+  const room = state.room;
+  if (!room) return out;
+  const participants = [room.localParticipant, ...room.remoteParticipants.values()];
+  for (const participant of participants) {
+    for (const publication of participant.trackPublications.values()) {
+      if (publication.track) {
+        out.push({
+          participant: participant.name || participant.identity,
+          kind: publication.track.kind,
+          local: participant === room.localParticipant,
+          track: publication.track,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+async function collectDiagnostics() {
+  if (!state.room) return;
+  const now = performance.now();
+  const elapsed = state.lastStats.at ? (now - state.lastStats.at) / 1000 : 0;
+  const summary = {
+    connection: state.room.state,
+    reconnects: state.reconnects,
+    participants: 1 + state.room.remoteParticipants.size,
+    rttMs: null, packetLossPct: null, jitterMs: null,
+    incomingKbps: null, outgoingKbps: null,
+    resolution: null, frameRate: null,
+    tracks: [],
+  };
+  let inBytes = 0, outBytes = 0;
+
+  for (const entry of allTracks()) {
+    let report;
+    try { report = await entry.track.getRTCStatsReport(); } catch { report = null; }
+    if (!report) {
+      summary.tracks.push({ kind: entry.kind, side: entry.local ? "out" : "in", state: "no stats" });
+      continue;
+    }
+    summary.tracks.push({ kind: entry.kind, side: entry.local ? "out" : "in", state: "ok" });
+    report.forEach((stat) => {
+      if (stat.type === "inbound-rtp") {
+        inBytes += stat.bytesReceived || 0;
+        const lost = stat.packetsLost || 0;
+        const received = stat.packetsReceived || 0;
+        if (received + lost > 0) summary.packetLossPct = (lost / (received + lost)) * 100;
+        if (typeof stat.jitter === "number") summary.jitterMs = stat.jitter * 1000;
+        if (stat.kind === "video") {
+          if (stat.frameWidth && stat.frameHeight) summary.resolution = `${stat.frameWidth}×${stat.frameHeight}`;
+          if (typeof stat.framesPerSecond === "number") summary.frameRate = stat.framesPerSecond;
+        }
+      }
+      if (stat.type === "outbound-rtp") {
+        outBytes += stat.bytesSent || 0;
+        if (stat.kind === "video") {
+          if (stat.frameWidth && stat.frameHeight) summary.resolution = `${stat.frameWidth}×${stat.frameHeight}`;
+          if (typeof stat.framesPerSecond === "number") summary.frameRate = stat.framesPerSecond;
+        }
+      }
+      if (stat.type === "remote-inbound-rtp") {
+        if (typeof stat.roundTripTime === "number") summary.rttMs = stat.roundTripTime * 1000;
+        if (typeof stat.fractionLost === "number") summary.packetLossPct = stat.fractionLost * 100;
+      }
+      if (stat.type === "candidate-pair" && stat.nominated && stat.state === "succeeded") {
+        if (typeof stat.currentRoundTripTime === "number") summary.rttMs = stat.currentRoundTripTime * 1000;
+      }
+    });
+  }
+
+  if (elapsed > 0) {
+    summary.incomingKbps = ((inBytes - state.lastStats.inBytes) * 8 / elapsed) / 1000;
+    summary.outgoingKbps = ((outBytes - state.lastStats.outBytes) * 8 / elapsed) / 1000;
+  }
+  state.lastStats = { at: now, inBytes, outBytes };
+
+  state.diag = {
+    connection: summary.connection,
+    reconnects: summary.reconnects,
+    participants: summary.participants,
+    rttMs: summary.rttMs,
+    packetLossPct: summary.packetLossPct,
+    jitterMs: summary.jitterMs,
+    incomingKbps: summary.incomingKbps,
+    outgoingKbps: summary.outgoingKbps,
+    resolution: summary.resolution,
+    frameRate: summary.frameRate,
+    tracks: summary.tracks,
+  };
+  renderDiagnostics(summary);
+}
+
+function renderDiagnostics(s) {
+  const rows = [
+    ["Connection", s.connection || "N/A"],
+    ["Reconnects", s.reconnects],
+    ["Participants", s.participants],
+    ["Round-trip time", s.rttMs === null ? "N/A" : `${num(s.rttMs)} ms`],
+    ["Packet loss", s.packetLossPct === null ? "N/A" : `${num(s.packetLossPct, 1)} %`],
+    ["Jitter", s.jitterMs === null ? "N/A" : `${num(s.jitterMs, 1)} ms`],
+    ["Incoming", s.incomingKbps === null ? "N/A" : `${num(s.incomingKbps)} kbps`],
+    ["Outgoing", s.outgoingKbps === null ? "N/A" : `${num(s.outgoingKbps)} kbps`],
+    ["Video resolution", s.resolution || "N/A"],
+    ["Frame rate", s.frameRate === null ? "N/A" : `${num(s.frameRate, 1)} fps`],
+    ["Published tracks", s.tracks.filter((t) => t.side === "out").length || "N/A"],
+    ["Subscribed tracks", s.tracks.filter((t) => t.side === "in").length || "N/A"],
+  ];
+  const el = $("diagnostics");
+  el.innerHTML = "";
+  for (const [key, value] of rows) {
+    const dt = document.createElement("dt"); dt.textContent = key;
+    const dd = document.createElement("dd"); dd.textContent = String(value);
+    el.append(dt, dd);
+  }
+}
+
+$("copy-diag-btn").onclick = async () => {
+  const report = {
+    generated_at: new Date().toISOString(),
+    role: state.user?.role || "unknown",
+    user_agent: navigator.userAgent,
+    connection: state.diag?.connection || "N/A",
+    reconnects: state.diag?.reconnects ?? "N/A",
+    participants: state.diag?.participants ?? "N/A",
+    metrics: {
+      rtt_ms: state.diag?.rttMs ?? "N/A",
+      packet_loss_pct: state.diag?.packetLossPct ?? "N/A",
+      jitter_ms: state.diag?.jitterMs ?? "N/A",
+      incoming_kbps: state.diag?.incomingKbps ?? "N/A",
+      outgoing_kbps: state.diag?.outgoingKbps ?? "N/A",
+      resolution: state.diag?.resolution ?? "N/A",
+      frame_rate: state.diag?.frameRate ?? "N/A",
+      tracks: state.diag?.tracks ?? [],
+    },
+  };
+  const text = JSON.stringify(report, null, 2);
+  $("diag-report").hidden = false;
+  $("diag-report").textContent = text;
+  try {
+    await navigator.clipboard.writeText(text);
+    setError("room-error", "");
+  } catch {
+    setError("room-error", "Copy failed. Select the report text and copy it.");
+  }
+};
+
+/* --------------------------------------------------------------- devices */
+async function populateDevices() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    fillSelect("camera-select", devices.filter((d) => d.kind === "videoinput"), "Camera");
+    fillSelect("microphone-select", devices.filter((d) => d.kind === "audioinput"), "Microphone");
+  } catch { /* device labels may be hidden before permission */ }
+}
+function fillSelect(id, devices, label) {
+  const select = $(id);
+  select.innerHTML = "";
+  if (!devices.length) {
+    select.innerHTML = `<option value="">No ${label.toLowerCase()} found</option>`;
+    return;
+  }
+  for (const device of devices) {
+    const option = document.createElement("option");
+    option.value = device.deviceId;
+    option.textContent = device.label || `${label} ${select.options.length + 1}`;
+    select.append(option);
+  }
+}
+$("camera-select").onchange = async (event) => {
+  if (!state.room || !event.target.value) return;
+  try { await state.room.switchActiveDevice("videoinput", event.target.value); }
+  catch (error) { setError("room-error", `Camera switch failed: ${error.message}`); }
+};
+$("microphone-select").onchange = async (event) => {
+  if (!state.room || !event.target.value) return;
+  try { await state.room.switchActiveDevice("audioinput", event.target.value); }
+  catch (error) { setError("room-error", `Microphone switch failed: ${error.message}`); }
+};
+
+/* --------------------------------------------------------- leave and teardown */
+async function leaveRoom({ silent = false } = {}) {
+  state.leaving = true;
+  stopDiagnostics();
+  closeClassroomSocket();
+  const room = state.room;
+  state.room = null;
+  if (room) {
+    try {
+      detachAll(room.localParticipant);
+      for (const participant of room.remoteParticipants.values()) detachAll(participant);
+      await room.disconnect();
+    } catch { /* ignore teardown errors */ }
+  }
+  $("video-grid").innerHTML = "";
+  $("participant-list").innerHTML = "";
+  $("diagnostics").innerHTML = "";
+  $("diag-report").hidden = true;
+  state.reconnects = 0;
+  state.reconnectAttempts = 0;
+  // `endedSessionId` is kept so the ended class cannot be re-entered.
+  state.lastStats = { at: 0, inBytes: 0, outBytes: 0 };
+  state.sharing = false;
+  state.leaving = false;
+  if (!silent) {
+    show("screen-lobby");
+    if (state.classroom) await selectClassroom(state.classroom);
+  }
+}
+
+$("leave-btn").onclick = () => leaveRoom();
+$("leave-btn-2").onclick = () => leaveRoom();
+$("end-class-btn").onclick = () => {
+  if (state.session) endClass(state.session);
+};
+$("audio-unlock-btn").onclick = async () => {
+  try { await state.room?.startAudio(); $("audio-unlock-btn").hidden = true; }
+  catch { /* user can still read captions/controls */ }
+};
+$("side-toggle-btn").onclick = () => $("side-panel").classList.toggle("open");
+$("panel-btn").onclick = () => $("side-panel").classList.toggle("open");
+
+/* ------------------------------------------------------------ boot */
+window.addEventListener("beforeunload", () => {
+  try { state.room?.disconnect(); } catch { /* ignore */ }
+});
+window.addEventListener("online", () => {
+  if (state.room?.state === "reconnecting") setConn("reconnecting");
+});
+window.addEventListener("offline", () => setConn("offline", true));
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+  ));
+}
+
+(async function boot() {
+  if (!LK) {
+    setError(
+      "auth-error",
+      "The bundled LiveKit browser SDK did not load. Check /test/vendor/livekit-client.umd.min.js.",
+    );
+    return;
+  }
+  const classroomId = new URLSearchParams(location.search).get("classroom");
+  if (classroomId) {
+    state.pendingClassroomId = classroomId;
+    setNotice("auth-ok", "Invite link opened. Log in with an enrolled account.");
+  }
+})();
+</script>
+</body>
+</html>

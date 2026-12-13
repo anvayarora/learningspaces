@@ -1,0 +1,31 @@
+# PROPOSED unit for health-checked deployments. Not installed.
+# The existing learnspaces-deploy.service/timer only syncs Git. Keep that as-is
+# until a human approves application deployment.
+#
+# Install only after approval:
+#   sudo cp deployment/systemd/learnspaces-app.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now learnspaces-app.service
+#
+# Prefer running this on demand (or after the sync completes) rather than on a
+# short timer, because a build on this VM is memory-expensive.
+
+[Unit]
+Description=LearnSpaces health-checked application deploy
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/learning-platform/config/app.env
+
+[Service]
+Type=oneshot
+User=azureuser
+Group=docker
+WorkingDirectory=/opt/learning-platform/app
+ExecStart=/opt/learning-platform/app/deployment/scripts/deploy-app.sh
+TimeoutStartSec=900
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,65 @@
+# Production Compose file for the Azure VPS.
+# Do not run this on the Mac. It expects:
+#   * /opt/learning-platform/config/app.env (outside Git)
+#   * existing PostgreSQL (Azure managed) and Redis (learning-redis container)
+#   * an external Docker network named learnspaces-net with learning-redis attached
+# See docs/DEPLOYMENT.md and deployment/README.md.
+name: learnspaces
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${LEARNSPACES_IMAGE:-learnspaces-api:latest}
+    restart: unless-stopped
+    env_file:
+      - ${LEARNSPACES_ENV_FILE:-/opt/learning-platform/config/app.env}
+    # Explicit container environment. These values come from the Compose
+    # interpolation file (deploy-app.sh passes --env-file with app.env), not
+    # only from env_file. Keeping them explicit makes it visible that the
+    # LiveKit credentials reach the backend container.
+    environment:
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_TOKEN_TTL_SECONDS: ${LIVEKIT_TOKEN_TTL_SECONDS:-600}
+      LIVEKIT_CLEANUP_MAX_ATTEMPTS: ${LIVEKIT_CLEANUP_MAX_ATTEMPTS:-3}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /opt/learning-platform/data/uploads:/data/uploads
+      - /opt/learning-platform/data/ocr:/data/ocr
+      - /opt/learning-platform/data/materials:/data/materials
+      # The production CA must be readable inside the container at the path in
+      # DATABASE_CA_CERT_PATH. Override the host path with LEARNSPACES_CA_CERT.
+      - ${LEARNSPACES_CA_CERT:-/opt/learning-platform/config/azure-postgres-ca.pem}:/etc/learnspaces/azure-postgres-ca.pem:ro
+    networks:
+      - learnspaces-net
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    mem_limit: 320m
+    memswap_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  learnspaces-net:
+    external: true
+    name: learnspaces-net

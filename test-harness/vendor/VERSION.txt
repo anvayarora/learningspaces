@@ -1,0 +1,4 @@
+livekit-client 2.26.3
+Source: https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.min.js
+Licence: Apache-2.0 (see LICENSE-livekit-client.txt)
+Bundled into this repository to remove the runtime CDN dependency.

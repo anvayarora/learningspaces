@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnSpaces P0 test harness</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; max-width: 980px; }
+  h1 { font-size: 1.25rem; }
+  fieldset { border: 1px solid var(--line); margin: 0 0 1rem; padding: .75rem; }
+  label { display: block; font-size: .85rem; margin: .35rem 0 .15rem; }
+  input, select, button { font: inherit; padding: .35rem .5rem; }
+  input { width: 100%; box-sizing: border-box; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+  pre { background: #8881; padding: .6rem; overflow: auto; max-height: 240px; white-space: pre-wrap; }
+  #board { width: 100%; height: 320px; border: 1px solid var(--line); background: #fff; touch-action: none; }
+  .hint { font-size: .8rem; opacity: .75; }
+</style>
+</head>
+<body>
+<h1>LearnSpaces P0 test harness</h1>
+<p class="hint">Minimal manual checks for health, auth, WebSockets and canvas. No frontend framework. Video checks need a configured LiveKit environment.</p>
+<p class="hint"><a href="/test/classroom">Open the video classroom test page</a> (needs <code>TEST_HARNESS_ENABLED=true</code>).</p>
+
+<fieldset>
+  <legend>Environment and authentication</legend>
+  <div class="row">
+    <div>
+      <label for="base">API base URL</label>
+      <input id="base" value="http://127.0.0.1:8000">
+    </div>
+    <div>
+      <label for="org">Organisation name (register)</label>
+      <input id="org" value="Harness School">
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="email">Email</label>
+      <input id="email" type="email" value="admin@example.test">
+    </div>
+    <div>
+      <label for="password">Password</label>
+      <input id="password" type="password" value="strong-password-123">
+    </div>
+  </div>
+  <div class="actions">
+    <button id="register">Register organisation</button>
+    <button id="login">Login</button>
+    <button id="health">GET /health</button>
+    <button id="ready">GET /ready</button>
+  </div>
+  <label for="token">Access token (stored in this tab only)</label>
+  <input id="token" placeholder="Filled by login">
+</fieldset>
+
+<fieldset>
+  <legend>Classroom and canvas WebSockets</legend>
+  <div class="row">
+    <div>
+      <label for="classroom">Classroom id (create one with the API first)</label>
+      <input id="classroom" placeholder="uuid">
+    </div>
+    <div>
+      <label for="canvas">Canvas id</label>
+      <input id="canvas" placeholder="uuid">
+    </div>
+  </div>
+  <div class="actions">
+    <button id="join">POST join</button>
+    <button id="wsClass">Connect classroom WS</button>
+    <button id="wsCanvas">Connect canvas WS</button>
+    <button id="closeWs">Close sockets</button>
+  </div>
+  <p class="hint">Strokes drawn below are sent to the canvas WS as <code>canvas.event</code> messages. A second tab on the same canvas should receive them.</p>
+  <canvas id="board"></canvas>
+</fieldset>
+
+<fieldset>
+  <legend>Output</legend>
+  <pre id="log"></pre>
+</fieldset>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (label, data) => {
+  const line = `[${new Date().toLocaleTimeString()}] ${label}\n${typeof data === "string" ? data : JSON.stringify(data, null, 2)}\n`;
+  $("log").textContent = line + $("log").textContent;
+};
+const base = () => $("base").value.replace(/\/$/, "");
+const token = () => $("token").value.trim();
+const authHeaders = () => ({ "Content-Type": "application/json", "Authorization": `Bearer ${token()}` });
+
+async function request(path, options = {}) {
+  try {
+    const response = await fetch(base() + path, options);
+    const text = await response.text();
+    let body = text;
+    try { body = JSON.parse(text); } catch {}
+    log(`${path} -> ${response.status}`, body);
+    return { response, body };
+  } catch (error) {
+    log(`${path} failed`, String(error));
+    return { response: null, body: null };
+  }
+}
+
+$("register").onclick = () => request("/api/v1/auth/register", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    organisation_name: $("org").value,
+    full_name: "Harness Admin",
+    email: $("email").value,
+    password: $("password").value,
+  }),
+}).then(({ body }) => { if (body?.access_token) $("token").value = body.access_token; });
+
+$("login").onclick = () => request("/api/v1/auth/login", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email: $("email").value, password: $("password").value }),
+}).then(({ body }) => { if (body?.access_token) $("token").value = body.access_token; });
+
+$("health").onclick = () => request("/health");
+$("ready").onclick = () => request("/ready");
+$("join").onclick = () => request(`/api/v1/classrooms/${$("classroom").value}/join`, {
+  method: "POST", headers: authHeaders(),
+});
+
+let classroomSocket = null;
+let canvasSocket = null;
+let stroke = 0;
+let drawing = false;
+let lastPoint = null;
+
+const wsUrl = (path) => base().replace(/^http/, "ws") + path + `?token=${encodeURIComponent(token())}`;
+
+$("wsClass").onclick = () => {
+  classroomSocket = new WebSocket(wsUrl(`/api/v1/ws/classrooms/${$("classroom").value}`));
+  classroomSocket.onopen = () => log("classroom WS open", "ok");
+  classroomSocket.onmessage = (event) => log("classroom message", event.data);
+  classroomSocket.onclose = (event) => log("classroom WS closed", `code ${event.code}`);
+  classroomSocket.onerror = () => log("classroom WS error", "see close code");
+};
+
+$("wsCanvas").onclick = () => {
+  canvasSocket = new WebSocket(wsUrl(`/api/v1/ws/canvases/${$("canvas").value}`));
+  canvasSocket.onopen = () => log("canvas WS open", "ok");
+  canvasSocket.onmessage = (event) => log("canvas message", event.data);
+  canvasSocket.onclose = (event) => log("canvas WS closed", `code ${event.code}`);
+  canvasSocket.onerror = () => log("canvas WS error", "see close code");
+};
+
+$("closeWs").onclick = () => {
+  if (classroomSocket) classroomSocket.close();
+  if (canvasSocket) canvasSocket.close();
+  classroomSocket = null;
+  canvasSocket = null;
+};
+
+const board = $("board");
+const context = board.getContext("2d");
+context.lineWidth = 2;
+context.lineCap = "round";
+
+function point(event) {
+  const rect = board.getBoundingClientRect();
+  return {
+    x: Math.round((event.clientX - rect.left) * (board.width / rect.width)),
+    y: Math.round((event.clientY - rect.top) * (board.height / rect.height)),
+  };
+}
+
+function send(type, payload) {
+  if (!canvasSocket || canvasSocket.readyState !== WebSocket.OPEN) {
+    log("canvas send skipped", "socket is not open");
+    return;
+  }
+  canvasSocket.send(JSON.stringify({
+    type: "canvas.event",
+    event_type: type,
+    client_event_id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    payload,
+  }));
+}
+
+board.addEventListener("pointerdown", (event) => {
+  drawing = true;
+  stroke += 1;
+  lastPoint = point(event);
+  context.beginPath();
+  context.moveTo(lastPoint.x, lastPoint.y);
+  send("stroke_start", { stroke, x: lastPoint.x, y: lastPoint.y });
+});
+
+board.addEventListener("pointermove", (event) => {
+  if (!drawing) return;
+  const next = point(event);
+  context.lineTo(next.x, next.y);
+  context.stroke();
+  send("stroke_move", { stroke, x: next.x, y: next.y, from: lastPoint });
+  lastPoint = next;
+});
+
+board.addEventListener("pointerup", () => {
+  if (!drawing) return;
+  drawing = false;
+  send("stroke_end", { stroke });
+});
+</script>
+</body>
+</html>

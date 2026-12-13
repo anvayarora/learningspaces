@@ -1,0 +1,67 @@
+# Local development stack: local PostgreSQL and Redis, no Azure dependencies.
+#   docker compose -f compose.dev.yaml up -d
+#   backend/.venv/bin/alembic upgrade head   (run from backend/)
+name: learnspaces-dev
+
+services:
+  postgres:
+    # Match the Azure Flexible Server major version as closely as possible.
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: learnspaces
+      POSTGRES_USER: learnspaces_app
+      POSTGRES_PASSWORD: learnspaces_local
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - learnspaces-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learnspaces_app -d learnspaces"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 256m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - learnspaces-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 192m
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["container"]
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://learnspaces_app:learnspaces_local@postgres:5432/learnspaces
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_SSL_MODE: disable
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    mem_limit: 320m
+
+volumes:
+  learnspaces-pg-data:
+  learnspaces-redis-data:

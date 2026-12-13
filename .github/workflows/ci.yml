@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-unit:
+    name: Lint, unit tests, migration SQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Ruff
+        working-directory: backend
+        run: ruff check .
+
+      - name: Unit tests (database-independent)
+        working-directory: backend
+        env:
+          APP_ENV: test
+          JWT_SECRET: ci-test-secret-value-that-is-long-enough
+          DATABASE_URL: postgresql+asyncpg://learnspaces_app:ci@127.0.0.1:5432/learnspaces
+          REDIS_URL: redis://127.0.0.1:6379/0
+          STORAGE_ROOT: /tmp/learnspaces-ci
+        run: pytest -q
+
+      - name: Check PostgreSQL migration renders
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://learnspaces_app:ci@127.0.0.1:5432/learnspaces
+          DATABASE_SSL_MODE: disable
+        run: alembic upgrade head --sql > /tmp/schema.sql && test -s /tmp/schema.sql
+
+  docker:
+    name: Build production image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build linux/amd64 image
+        run: docker build --platform linux/amd64 -t learnspaces-api:ci .
+
+  compose-config:
+    name: Validate Compose files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate development compose
+        run: |
+          cp .env.example backend/.env
+          docker compose -f compose.dev.yaml config >/dev/null
+      - name: Validate production compose
+        env:
+          LEARNSPACES_ENV_FILE: .env.example
+        run: docker compose -f compose.yaml config >/dev/null
+
+  # Runs on every push and pull request against an isolated PostgreSQL 18
+  # service. Never uses Azure or production credentials.
+  postgres-integration:
+    name: PostgreSQL integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: learnspaces_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: integration_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d learnspaces_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Provision isolated test role and schema
+        env:
+          PGPASSWORD: integration_only_password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          REVOKE ALL ON DATABASE learnspaces_test FROM PUBLIC;
+          CREATE ROLE learnspaces_test_app LOGIN PASSWORD 'integration_only_password'
+            NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION;
+          GRANT CONNECT, CREATE ON DATABASE learnspaces_test TO learnspaces_test_app;
+          SQL
+          psql -h 127.0.0.1 -U postgres -d learnspaces_test -v ON_ERROR_STOP=1 <<'SQL'
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          CREATE SCHEMA learnspaces_test AUTHORIZATION learnspaces_test_app;
+          ALTER ROLE learnspaces_test_app IN DATABASE learnspaces_test
+            SET search_path = learnspaces_test;
+          SQL
+      - name: Integration tests
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://learnspaces_test_app:integration_only_password@127.0.0.1:5432/learnspaces_test
+          TEST_DATABASE_SSL_MODE: disable
+          APP_ENV: test
+          JWT_SECRET: ci-integration-secret-value-that-is-long-enough
+          DATABASE_URL: postgresql+asyncpg://learnspaces_test_app:integration_only_password@127.0.0.1:5432/learnspaces_test
+          REDIS_URL: redis://127.0.0.1:6379/0
+          STORAGE_ROOT: /tmp/learnspaces-integration
+          RATE_LIMIT_ENABLED: "false"
+        run: pytest -m integration -q
